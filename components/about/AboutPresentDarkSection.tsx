@@ -61,7 +61,7 @@ export const AboutPresentDarkSection: React.FC = () => {
             {/* CTA Button Link */}
             <div>
               <Link
-                href="/collections"
+                href="/bedding"
                 className="inline-flex items-center gap-2 text-sm font-medium text-neutral-900 hover:text-bht-red group transition-colors"
               >
                 <span>{language === "ar" ? "استكشف التشكيلات الحالية" : "EXPLORE THE COLLECTIONS"}</span>

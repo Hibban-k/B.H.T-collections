@@ -1,7 +1,7 @@
 "use client";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "@/components/common/StoreLink";
 import Image from "next/image";
 import { Search, X, Menu } from "lucide-react";
@@ -17,13 +17,34 @@ export const PrimaryNav: React.FC<PrimaryNavProps> = ({
 }) => {
   const { language } = useLanguage();
   const router = useRouter();
-  const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim().slice(0, 120);
+    if (!trimmed) return;
+
+    debounceRef.current = setTimeout(() => {
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    }, 350);
+
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+    };
+  }, [searchQuery, router]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/${pathname.split("/")[1] || language}/search?q=${encodeURIComponent(searchQuery.trim())}`);
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    const trimmed = searchQuery.trim().slice(0, 120);
+    if (trimmed) {
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
     }
   };
 
@@ -66,6 +87,7 @@ export const PrimaryNav: React.FC<PrimaryNavProps> = ({
             <Search className="w-4 h-4 text-neutral-400 group-focus-within:text-bht-charcoal absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
             <input
               type="text"
+              maxLength={120}
               aria-label={language === "ar" ? "البحث عن المنتجات" : "Search products"}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

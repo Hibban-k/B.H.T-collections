@@ -1,4 +1,3 @@
-import { parseStoreLocale } from "./locales";
 /** One explicit production origin; preview hosts never become canonicals. */
 export function getBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL;
@@ -11,18 +10,28 @@ export function getBaseUrl(): string {
   return url.origin;
 }
 export function getAbsoluteUrl(path = ""): string {
-  if (/^https?:\/\//i.test(path)) return new URL(path).href;
-  return new URL("/" + path.replace(/^\/+/, ""), getBaseUrl() + "/").href;
+  const canonical = new URL(getBaseUrl());
+  if (/^https?:\/\//i.test(path)) {
+    const url = new URL(path);
+    if (
+      canonical.hostname.startsWith("www.") &&
+      (url.hostname === canonical.hostname || url.hostname === canonical.hostname.slice(4))
+    ) {
+      url.protocol = canonical.protocol;
+      url.host = canonical.host;
+    }
+    return url.href;
+  }
+  return new URL("/" + path.replace(/^\/+/, ""), canonical.origin + "/").href;
 }
-export function getProductPath(product: { categorySlug?: string; category?: string; slug: string }, locale = "en") {
-  const category = (product.categorySlug || product.category || "bedding").toLowerCase();
-  return "/" + locale + "/c=" + encodeURIComponent(category) + "/" + encodeURIComponent(product.slug);
+export function getProductPath(product: { categorySlug?: string; category?: string; slug: string }) {
+  const category = (product.categorySlug || product.category || "bedding").replace(/^(?:c=)+/i, "").toLowerCase();
+  return "/" + encodeURIComponent(category) + "/" + encodeURIComponent(product.slug);
 }
-export function localizePath(path: string, locale: string): string {
+export function localizePath(path: string): string {
   if (!path.startsWith("/") || path.startsWith("//") || /^\/(api|admin)(\/|$)/.test(path)) return path;
-  if (parseStoreLocale(path.slice(1).split(/[/?#]/)[0])) return path;
-  const canonicalPath = path.replace(/^\/collections(?=$|\?)/, "/bedding").replace(/^\/collections\//, "/");
-  return `/${locale}${canonicalPath === "/" ? "" : canonicalPath}`;
+  const stripped = path.replace(/^\/(en|ar|ae|sa|qa|kw|bh|om)(?=\/|$)/i, "") || "/";
+  return stripped.replace(/^\/collections(?=$|\?)/, "/bedding").replace(/^\/collections\//, "/");
 }
 /** Only redirect the configured apex, never previews, APIs or auth callbacks. */
 export function getCanonicalRedirect(requestUrl: string): string | null {

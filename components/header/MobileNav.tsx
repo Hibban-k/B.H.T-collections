@@ -1,8 +1,8 @@
 "use client";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { SerializedCategory } from "@/lib/repositories/category.repository";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "@/components/common/StoreLink";
 import Image from "next/image";
 import {
@@ -47,11 +47,29 @@ interface MobileCategoryItem {
 export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
   const { language, isRTL } = useLanguage();
   const router = useRouter();
-  const pathname = usePathname();
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [categories, setCategories] = useState<MobileCategoryItem[]>([]);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ArrowIcon = isRTL ? ChevronLeft : ChevronRight;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = searchQuery.trim().slice(0, 120);
+    if (!trimmed) return;
+
+    debounceRef.current = setTimeout(() => {
+      onClose();
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    }, 350);
+
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+    };
+  }, [searchQuery, isOpen, onClose, router]);
 
   useEffect(() => {
     let isMounted = true;
@@ -135,9 +153,14 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    const trimmed = searchQuery.trim().slice(0, 120);
+    if (trimmed) {
       onClose();
-      router.push(`/${pathname.split("/")[1] || language}/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
     }
   };
 
@@ -202,6 +225,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
             <Search className="w-4 h-4 text-neutral-400 group-focus-within:text-bht-charcoal absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
             <input
               type="text"
+              maxLength={120}
               aria-label={language === "ar" ? "البحث عن المنتجات" : "Search products"}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

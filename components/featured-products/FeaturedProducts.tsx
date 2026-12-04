@@ -30,16 +30,85 @@ interface DbProduct {
   featured?: boolean;
 }
 
-export const FeaturedProducts: React.FC = () => {
+export interface FeaturedProductsProps {
+  initialProducts?: DbProduct[];
+  initialBrands?: SerializedBrand[];
+}
+
+function mapDbProductsToProducts(rawProducts: DbProduct[], brandsList: SerializedBrand[]): Product[] {
+  return rawProducts.map((p) => {
+    const brandObj = brandsList.find(
+      (b) => b._id === p.brand || b.name === p.brand
+    );
+    const brandName = brandObj?.name || p.brand || "BHT Collections";
+    const brandLogo = brandObj?.logo || "";
+
+    const normalizedCategory: "bedding" | "travel-bags" | "footwear" =
+      p.categorySlug === "travel-bags" ||
+      p.categorySlug === "travelling" ||
+      p.category?.toLowerCase() === "travel bags"
+        ? "travel-bags"
+        : p.categorySlug === "footwear" ||
+          p.category?.toLowerCase() === "footwear"
+        ? "footwear"
+        : "bedding";
+
+    return {
+      id: p._id || p.slug,
+      slug: p.slug,
+      nameEn: p.name,
+      nameAr: p.name,
+      category: normalizedCategory,
+      subcategory: p.categorySlug || "general",
+      subcategoryEn: p.category || "General",
+      subcategoryAr: p.category || "عام",
+      brand: brandName,
+      brandLogo: brandLogo,
+      price: p.salePrice || p.price,
+      originalPrice:
+        p.originalPrice || (p.salePrice ? p.price : undefined),
+      image:
+        p.image ||
+        (p.images && p.images[0]) ||
+        "/logo/logo.png",
+      inStock: p.stock === undefined || p.stock > 0,
+      isNew: true,
+      isFeatured: Boolean(p.featured),
+      rating: p.rating || 5.0,
+      reviewsCount: p.reviewCount || 1,
+      descriptionEn: p.description || p.shortDescription || "",
+      descriptionAr: p.description || p.shortDescription || "",
+      featuresEn: [
+        "Authentic Export Quality",
+        "Ultra-Durable Craftsmanship",
+        "Verified BHT Certified",
+      ],
+      featuresAr: [
+        "جودة تصدير أصلية",
+        "حرفية عالية والمتانة",
+        "معتمد من بي إتش تي",
+      ],
+    };
+  });
+}
+
+export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
+  initialProducts,
+  initialBrands = [],
+}) => {
   const { language, isRTL } = useLanguage();
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
+  const hasInitialProducts = initialProducts !== undefined;
 
   const [activeTab, setActiveTab] = useState<"bedding" | "travel-bags" | "footwear">("bedding");
-  const [dbProducts, setDbProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [dbProducts, setDbProducts] = useState<Product[]>(() =>
+    hasInitialProducts ? mapDbProductsToProducts(initialProducts, initialBrands) : []
+  );
+  const [loading, setLoading] = useState(!hasInitialProducts);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
 
   useEffect(() => {
+    if (hasInitialProducts) return;
     let isMounted = true;
 
     const fetchProductsAndBrands = async () => {
@@ -60,62 +129,7 @@ export const FeaturedProducts: React.FC = () => {
           }
 
           if (rawProducts.length > 0 && isMounted) {
-            const mapped: Product[] = rawProducts.map((p) => {
-              const brandObj = brandsList.find(
-                (b) => b._id === p.brand || b.name === p.brand
-              );
-              const brandName = brandObj?.name || p.brand || "BHT Collections";
-              const brandLogo = brandObj?.logo || "";
-
-              const normalizedCategory: "bedding" | "travel-bags" | "footwear" =
-                p.categorySlug === "travel-bags" ||
-                p.categorySlug === "travelling" ||
-                p.category?.toLowerCase() === "travel bags"
-                  ? "travel-bags"
-                  : p.categorySlug === "footwear" ||
-                    p.category?.toLowerCase() === "footwear"
-                  ? "footwear"
-                  : "bedding";
-
-              return {
-                id: p._id || p.slug,
-                slug: p.slug,
-                nameEn: p.name,
-                nameAr: p.name,
-                category: normalizedCategory,
-                subcategory: p.categorySlug || "general",
-                subcategoryEn: p.category || "General",
-                subcategoryAr: p.category || "عام",
-                brand: brandName,
-                brandLogo: brandLogo,
-                price: p.salePrice || p.price,
-                originalPrice:
-                  p.originalPrice || (p.salePrice ? p.price : undefined),
-                image:
-                  p.image ||
-                  (p.images && p.images[0]) ||
-                  "/logo/logo.png",
-                inStock: p.stock === undefined || p.stock > 0,
-                isNew: true,
-                isFeatured: Boolean(p.featured),
-                rating: p.rating || 5.0,
-                reviewsCount: p.reviewCount || 1,
-                descriptionEn: p.description || p.shortDescription || "",
-                descriptionAr: p.description || p.shortDescription || "",
-                featuresEn: [
-                  "Authentic Export Quality",
-                  "Ultra-Durable Craftsmanship",
-                  "Verified BHT Certified",
-                ],
-                featuresAr: [
-                  "جودة تصدير أصلية",
-                  "حرفية عالية والمتانة",
-                  "معتمد من بي إتش تي",
-                ],
-              };
-            });
-
-            setDbProducts(mapped);
+            setDbProducts(mapDbProductsToProducts(rawProducts, brandsList));
           }
         }
       } catch (err) {
@@ -130,7 +144,7 @@ export const FeaturedProducts: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [hasInitialProducts]);
 
   // Pure database products: strictly 0 mock/dummy data fallback
   const displayedProducts = useMemo(() => {
@@ -253,7 +267,7 @@ export const FeaturedProducts: React.FC = () => {
                   {/* 1. PRODUCT PHOTOGRAPHY FRAME */}
                   <div className="relative w-full aspect-square sm:aspect-[4/5] bg-[#F7F7F7] overflow-hidden">
                     <Link
-                      href={`/c=${product.category || "bedding"}/${product.slug || product.id}`}
+                      href={`/${(product.category || "bedding").replace(/^c=/i, "").toLowerCase()}/${product.slug || product.id}`}
                       className="absolute inset-0 block"
                     >
                       <Image
@@ -321,7 +335,7 @@ export const FeaturedProducts: React.FC = () => {
                       </div>
 
                       {/* Product Title */}
-                      <Link href={`/c=${product.category || "bedding"}/${product.slug || product.id}`}>
+                      <Link href={`/${(product.category || "bedding").replace(/^c=/i, "").toLowerCase()}/${product.slug || product.id}`}>
                         <h3 className="text-xs sm:text-sm font-bold text-bht-charcoal hover:text-bht-red transition-colors line-clamp-2 leading-snug mb-2">
                           {language === "ar" ? product.nameAr : product.nameEn}
                         </h3>
@@ -344,7 +358,7 @@ export const FeaturedProducts: React.FC = () => {
 
                       {/* Quick Details Link */}
                       <Link
-                        href={`/c=${product.category || "bedding"}/${product.slug || product.id}`}
+                        href={`/${(product.category || "bedding").replace(/^c=/i, "").toLowerCase()}/${product.slug || product.id}`}
                         className="text-[11px] font-bold text-bht-slate hover:text-bht-charcoal flex items-center gap-0.5 transition-colors"
                       >
                         <span>{language === "ar" ? "التفاصيل" : "Details"}</span>

@@ -11,8 +11,23 @@ import { BrandRepository } from "@/lib/repositories/brand.repository";
 
 export { GRID_PRODUCT_SELECT };
 import { cleanImageUrl } from "@/lib/utils/image";
+import { fuzzyMatchProducts } from "@/lib/utils/fuzzy-search";
 import type { IProduct } from "@/lib/db/models/Product";
 import type { IProductVariant } from "@/lib/db/models/Product";
+
+export interface SearchProductsOptions {
+  query: string;
+  skip?: number;
+  limit?: number;
+  select?: string;
+}
+
+export interface SearchProductsResult {
+  products: SerializedProduct[];
+  usedFuzzy: boolean;
+  suggestedQuery: string | null;
+  relatedProducts: SerializedProduct[];
+}
 
 export interface CreateProductInput {
   name: string;
@@ -103,6 +118,71 @@ export class ProductService {
    */
   static async getGridProducts(options?: ProductFilter): Promise<SerializedProduct[]> {
     return ProductRepository.findGrid(options);
+  }
+
+  /**
+   * Searches published products with exact regex first, falling back to
+   * lightweight fuzzy similarity matching for misspellings, and finally
+   * returning recommended published products when no match exists.
+   */
+  static async searchProducts(options: SearchProductsOptions): Promise<SearchProductsResult> {
+    const query = options.query.trim().slice(0, 120);
+    const skip = Math.max(0, options.skip ?? 0);
+    const limit = Math.max(1, options.limit ?? 25);
+
+    if (!query) {
+      return { products: [], usedFuzzy: false, suggestedQuery: null, relatedProducts: [] };
+    }
+
+    const exact = await ProductRepository.findGrid({
+      status: "published",
+      search: query,
+      skip,
+      limit,
+      select: options.select,
+    });
+
+    if (exact.length > 0) {
+      return { products: exact, usedFuzzy: false, suggestedQuery: null, relatedProducts: [] };
+    }
+
+    // If paginating past the end of exact results, don't swap to fuzzy/related fallback
+    if (skip > 0) {
+      const anyExact = await ProductRepository.findGrid({
+        status: "published",
+        search: query,
+        skip: 0,
+        limit: 1,
+        select: "_id",
+      });
+      if (anyExact.length > 0) {
+        return { products: [], usedFuzzy: false, suggestedQuery: null, relatedProducts: [] };
+      }
+    }
+
+    const candidates = await ProductRepository.findGrid({
+      status: "published",
+      limit: 300,
+      select: GRID_PRODUCT_SELECT,
+    });
+
+    const fuzzy = fuzzyMatchProducts(query, candidates);
+    if (fuzzy.products.length > 0) {
+      return {
+        products: fuzzy.products.slice(skip, skip + limit),
+        usedFuzzy: true,
+        suggestedQuery: fuzzy.suggestedQuery,
+        relatedProducts: [],
+      };
+    }
+
+    const relatedProducts = await ProductRepository.findRecommended(8, options.select);
+    return {
+      products: [],
+      usedFuzzy: false,
+      suggestedQuery: null,
+      relatedProducts,
+    };
   }
 
   static async getProductBySlug(slug: string): Promise<SerializedProduct | null> {

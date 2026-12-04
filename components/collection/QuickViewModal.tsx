@@ -190,7 +190,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
             {product.slug && (
               <div className="pt-2 text-center">
                 <Link
-                  href={`/c=${product.category || "bedding"}/${product.slug}`}
+                  href={`/${(product.category || "bedding").replace(/^c=/i, "").toLowerCase()}/${product.slug}`}
                   onClick={onClose}
                   className="text-xs font-bold text-[#D4AF37] hover:underline inline-flex items-center gap-1"
                 >

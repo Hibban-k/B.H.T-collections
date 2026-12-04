@@ -157,18 +157,27 @@ const CategorySlidingCard: React.FC<{
 };
 
 export interface ShopByCategoryProps {
-  initialCategories?: CategoryWithSlidingBrands[];
+  initialCategories?: CategoryWithSlidingBrands[] | SerializedCategory[];
+  initialBrands?: SerializedBrand[];
 }
 
-export const ShopByCategory: React.FC<ShopByCategoryProps> = ({ initialCategories }) => {
+export const ShopByCategory: React.FC<ShopByCategoryProps> = ({
+  initialCategories,
+  initialBrands,
+}) => {
   const { language, isRTL } = useLanguage();
-  const [categories, setCategories] = useState<CategoryWithSlidingBrands[]>(
-    initialCategories || []
-  );
+  const hasInitialData = initialCategories !== undefined;
+  const [categories, setCategories] = useState<CategoryWithSlidingBrands[]>(() => {
+    if (!initialCategories) return [];
+    if (initialBrands !== undefined) {
+      return buildShowcaseCategories(initialCategories as SerializedCategory[], initialBrands);
+    }
+    return initialCategories as CategoryWithSlidingBrands[];
+  });
 
   // If initialCategories was not provided (fallback), fetch client-side
   useEffect(() => {
-    if (initialCategories && initialCategories.length > 0) return;
+    if (hasInitialData) return;
 
     let isMounted = true;
     const loadDbBrandsAndCategories = async () => {
@@ -200,7 +209,7 @@ export const ShopByCategory: React.FC<ShopByCategoryProps> = ({ initialCategorie
     return () => {
       isMounted = false;
     };
-  }, [initialCategories]);
+  }, [hasInitialData]);
 
   // Strict DB Only: If no categories exist in DB, show nothing
   if (!categories || categories.length === 0) {

@@ -13,20 +13,17 @@ export function isStoreMarket(value: string): value is StoreMarket {
   return Object.hasOwn(MARKETS, value);
 }
 
-/** Public paths identify markets. Language is a separate UI preference. */
+/** Only root-domain routes are active; GCC country codes and /en remain defined for legacy 308 redirects and contact locations. */
 export function parseStoreLocale(value: string) {
   const code = value.toLowerCase();
   if (code === "en") return { locale: "en", market: null, hreflang: "en" };
-  if (!isStoreMarket(code)) return null;
-  return { locale: code, market: code, hreflang: "en-" + code.toUpperCase() };
+  return null;
 }
 
-export function marketAlternates(path: string, markets: readonly string[]): Record<string, string> {
-  const segment = path.split("/")[1] || "en";
-  const suffix = path.slice(segment.length + 1);
-  return Object.fromEntries([
-    ["en", "/en" + suffix],
-    ...markets.filter(isStoreMarket).map(code => ["en-" + code.toUpperCase(), "/" + code + suffix]),
-    ["x-default", "/en" + suffix],
-  ]);
+export function marketAlternates(path: string): Record<string, string> {
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  return {
+    en: cleanPath,
+    "x-default": cleanPath,
+  };
 }

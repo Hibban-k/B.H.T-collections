@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import Image from "next/image";
-import { useSearchParams, usePathname } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   MapPin,
   Phone,
@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { CircularFlag } from "@/components/regional-presence/CircularFlag";
-import { MARKETS, parseStoreLocale } from "@/lib/seo/locales";
 import { REGIONAL_CONTACTS } from "@/data/regionalContacts";
 
 function subscribeToHash(onChange: () => void) {
@@ -31,8 +30,7 @@ export const ContactStoreLocation: React.FC = () => {
   const searchParams = useSearchParams();
   const regionParam = searchParams.get("region");
   const hash = useSyncExternalStore(subscribeToHash, getHash, getServerHash);
-  const market = parseStoreLocale(usePathname().split("/")[1])?.market;
-  const source = regionParam?.toLowerCase().trim() || hash || (market ? MARKETS[market].contactId : "");
+  const source = regionParam?.toLowerCase().trim() || hash;
   const matched = REGIONAL_CONTACTS.find(region =>
     region.id === source || region.flag.toLowerCase() === source ||
     ((source === "ksa" || source === "saudi-arabia") && region.id === "saudi"));

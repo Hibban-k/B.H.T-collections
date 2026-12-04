@@ -4,14 +4,31 @@ import React from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 
+const STATIC_STORE_SEGMENTS = new Set([
+  "",
+  "about",
+  "brands",
+  "brand",
+  "contact",
+  "privacy",
+  "refund-policy",
+  "terms",
+  "search",
+  "admin",
+]);
+
 export const FloatingWhatsApp: React.FC = () => {
   const pathname = usePathname();
   const { language, isRTL } = useLanguage();
 
-  // Do not render inside collection and its child pages
+  // Do not render inside collection/category and product child pages
+  const firstSegment = pathname?.split("/")[1]?.toLowerCase() ?? "";
   if (
     pathname &&
-    (pathname.includes("/collections") || pathname.includes("/collection") || pathname.includes("/products/") || pathname.includes("/c="))
+    (!STATIC_STORE_SEGMENTS.has(firstSegment) ||
+      pathname.includes("/collections") ||
+      pathname.includes("/collection") ||
+      pathname.includes("/products/"))
   ) {
     return null;
   }

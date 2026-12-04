@@ -181,6 +181,16 @@ export class ProductRepository {
     return (docs || []).map(serialize);
   }
 
+  static async findRecommended(limit = 8, select?: string): Promise<SerializedProduct[]> {
+    await connectToDatabase();
+    let query = ProductModel.find({ status: "published" })
+      .sort({ featured: -1, bestseller: -1, createdAt: -1 })
+      .limit(limit);
+    query = query.select(select || GRID_PRODUCT_SELECT);
+    const docs = await query.lean();
+    return (docs || []).map(serialize);
+  }
+
   static async create(data: Partial<IProduct>): Promise<SerializedProduct> {
     await connectToDatabase();
     // Safety check: ensure brand/subcategoryId are never empty string

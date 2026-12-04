@@ -2,7 +2,7 @@
 import type { SerializedBrand } from "@/lib/repositories/brand.repository";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { Navbar } from "@/components/header/Navbar";
 import { Footer } from "@/components/footer/Footer";
@@ -86,7 +86,6 @@ export const CollectionPageView: React.FC<CollectionPageViewProps> = ({
 }) => {
   const { language } = useLanguage();
   const router = useRouter();
-  const locale = usePathname().split("/")[1] || language;
 
   // 1. DATA STATE
   const [categories, setCategories] = useState<DBCategory[]>(propCategories || []);
@@ -310,7 +309,7 @@ export const CollectionPageView: React.FC<CollectionPageViewProps> = ({
       inStockOnly: false,
     });
     setVisibleCount(12);
-    router.push(`/${locale}/${slug}`, { scroll: false });
+    router.push(`/${slug}`, { scroll: false });
   };
 
   // Helper to sync URL search params without page reload
@@ -336,7 +335,8 @@ export const CollectionPageView: React.FC<CollectionPageViewProps> = ({
       params.delete("brand");
     }
     const qs = params.toString();
-    const newPath = qs ? `/${cat}?${qs}` : `/${cat}`;
+    const cleanCat = cat.replace(/^\/+/, "");
+    const newPath = qs ? `/${cleanCat}?${qs}` : `/${cleanCat}`;
     window.history.replaceState(null, "", newPath);
   };
 

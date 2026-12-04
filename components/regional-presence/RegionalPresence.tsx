@@ -6,14 +6,10 @@ import Link from "@/components/common/StoreLink";
 import { REGIONAL_PRESENCE_DATA } from "@/data/regionalData";
 import { CircularFlag } from "./CircularFlag";
 import { useLanguage } from "@/context/LanguageContext";
-import { MARKETS } from "@/lib/seo/locales";
 
 export const RegionalPresence: React.FC = () => {
-  const { language, availableMarkets } = useLanguage();
-  const countryHref = (id: string) => {
-    const code = availableMarkets.find(market => MARKETS[market].contactId === id);
-    return `${code ? "/" + code : ""}/contact?region=${id}#store-location`;
-  };
+  const { language } = useLanguage();
+  const countryHref = (id: string) => `/contact#${id}`;
 
   return (
     <section

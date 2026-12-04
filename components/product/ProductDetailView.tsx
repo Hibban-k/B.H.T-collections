@@ -1,7 +1,6 @@
 "use client";
 
 import { getAbsoluteUrl, getProductPath } from "@/lib/seo/urls";
-import { usePathname } from "next/navigation";
 import React, { useState, useMemo } from "react";
 import Image, { type ImageProps } from "next/image";
 import Link from "@/components/common/StoreLink";
@@ -79,7 +78,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   brand,
 }) => {
   const { language, isRTL } = useLanguage();
-  const locale = usePathname().split("/")[1] || "en";
   const isAr = language === "ar";
 
   // Build full gallery array with primary image first
@@ -96,7 +94,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   }, [product.image, product.images, product.variants]);
 
   const [activeImageIndex, setActiveImageIndex] = useState(() => Math.max(0, allImages.indexOf(product.variants?.[0]?.image || product.image)));
-  const productUrl = getAbsoluteUrl(getProductPath(product, locale));
+  const productUrl = getAbsoluteUrl(getProductPath(product));
   const [selectedVariantIndex, setSelectedVariantIndex] = useState<number | null>(product.variants?.length ? 0 : null);
   const [selectedSize, setSelectedSize] = useState<string>(
     product.variants?.length ? product.variants[0].size || "" : product.sizes?.[0] || ""
@@ -674,7 +672,7 @@ Please confirm availability and delivery timeframe across UAE/GCC.`;
                             <p className="text-xs font-bold text-[#171717] truncate">{item.name}</p>
                             <p className="text-xs font-black text-[#b32025]">AED {itemPrice.toFixed(2)}</p>
                             <Link
-                              href={`/c=${item.categorySlug || product.categorySlug || "bedding"}/${item.slug}`}
+                              href={`/${(item.categorySlug || product.categorySlug || "bedding").replace(/^c=/i, "").toLowerCase()}/${item.slug}`}
                               onClick={(e) => e.stopPropagation()}
                               className="text-[10px] text-[#737373] hover:underline"
                             >
@@ -931,7 +929,7 @@ Please confirm availability and delivery timeframe across UAE/GCC.`;
               {relatedProducts.slice(0, 4).map((item) => (
                 <Link
                   key={item._id}
-                  href={`/c=${item.categorySlug || product.categorySlug || "bedding"}/${item.slug}`}
+                  href={`/${(item.categorySlug || product.categorySlug || "bedding").replace(/^c=/i, "").toLowerCase()}/${item.slug}`}
                   className="group bg-white rounded-2xl border border-[#e5e5e5] overflow-hidden hover:shadow-md transition-all flex flex-col justify-between"
                 >
                   <div className="relative aspect-square bg-[#f7f6f3] overflow-hidden">

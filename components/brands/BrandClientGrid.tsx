@@ -75,7 +75,7 @@ export const BrandClientGrid: React.FC = () => {
           logo: b.logo || "/logo/logo.png",
           descriptionEn: b.description || "",
           descriptionAr: b.description || "",
-          href: `/brand/${b.slug || b.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, 
+          href: `/brands/${b.slug || b.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, 
         };
       });
 

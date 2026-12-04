@@ -31,7 +31,7 @@ export function generateBreadcrumbSchema(items: { name: string; path: string }[]
   };
 }
 
-export function generateItemListSchema(products: SerializedProduct[], categoryUrl: string, locale = "en") {
+export function generateItemListSchema(products: SerializedProduct[], categoryUrl: string) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -40,13 +40,13 @@ export function generateItemListSchema(products: SerializedProduct[], categoryUr
     itemListElement: products.map((product, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      url: getAbsoluteUrl(getProductPath(product, locale)),
+      url: getAbsoluteUrl(getProductPath(product)),
       name: product.name,
     })),
   };
 }
 
-export function generateProductSchema(product: SerializedProduct, locale = "en") {
+export function generateProductSchema(product: SerializedProduct) {
   const variant = product.variants?.[0];
   return {
     "@context": "https://schema.org",
@@ -56,14 +56,14 @@ export function generateProductSchema(product: SerializedProduct, locale = "en")
       ? product.images.map((img) => getAbsoluteUrl(img))
       : [getAbsoluteUrl(product.image)],
     description: plainText(product.description || product.shortDescription),
-    url: getAbsoluteUrl(getProductPath(product, locale)),
+    url: getAbsoluteUrl(getProductPath(product)),
     sku: product.sku || product.slug,
     ...(typeof product.brand === "object" && product.brand?.name ? {
       brand: { "@type": "Brand", name: product.brand.name },
     } : {}),
     offers: {
       "@type": "Offer",
-      url: getAbsoluteUrl(getProductPath(product, locale)),
+      url: getAbsoluteUrl(getProductPath(product)),
       priceCurrency: "AED",
       price: variant?.salePrice ?? variant?.price ?? product.salePrice ?? product.price,
       itemCondition: "https://schema.org/NewCondition",

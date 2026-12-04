@@ -1,8 +1,6 @@
 "use client";
-import type { StoreMarket } from "@/lib/seo/locales";
 
-import { useRouter } from "next/navigation";
-import React, { createContext, useContext, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 
 export type Language = "en" | "ar";
 export type Direction = "ltr" | "rtl";
@@ -13,31 +11,44 @@ interface LanguageContextType {
   setLanguage: (lang: Language) => void;
   toggleLanguage: () => void;
   isRTL: boolean;
-  availableMarkets: StoreMarket[];
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
+const LANGUAGE_CHANGE_EVENT = "bht-language-change";
 
-export const LanguageProvider: React.FC<{ children: React.ReactNode; initialLanguage?: Language; availableMarkets?: StoreMarket[] }> = ({
+function readLanguageCookie(): Language | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)bht_language=(en|ar)(?:;|$)/);
+  return match ? (match[1] as Language) : null;
+}
+
+function subscribeToLanguage(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(LANGUAGE_CHANGE_EVENT, onStoreChange);
+  return () => window.removeEventListener(LANGUAGE_CHANGE_EVENT, onStoreChange);
+}
+
+export const LanguageProvider: React.FC<{ children: React.ReactNode; initialLanguage?: Language }> = ({
   children,
   initialLanguage = "en",
-  availableMarkets = [],
 }) => {
-  const language = initialLanguage;
+  const language = useSyncExternalStore(
+    subscribeToLanguage,
+    () => readLanguageCookie() || initialLanguage,
+    () => initialLanguage
+  );
 
-  const router = useRouter();
   useEffect(() => {
-    document.documentElement.lang = initialLanguage;
-    document.documentElement.dir = initialLanguage === "ar" ? "rtl" : "ltr";
-  }, [initialLanguage]);
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+  }, [language]);
 
   const setLanguage = (lang: Language) => {
     if (typeof window !== "undefined") {
-      // Cookie is read on the server too; the market URL stays unchanged.
       document.cookie = `bht_language=${lang};path=/;max-age=31536000;SameSite=Lax`;
       document.documentElement.lang = lang;
       document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-      router.refresh();
+      window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
     }
   };
 
@@ -56,7 +67,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode; initialLang
         setLanguage,
         toggleLanguage,
         isRTL,
-        availableMarkets,
       }}
     >
       {children}

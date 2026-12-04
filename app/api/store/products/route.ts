@@ -36,7 +36,14 @@ export async function GET(req: Request) {
       });
     }
 
-    return NextResponse.json({ products });
+    return NextResponse.json(
+      { products },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+        },
+      }
+    );
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to fetch products";
     return NextResponse.json({ error: msg }, { status: 500 });

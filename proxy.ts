@@ -1,13 +1,10 @@
-import { isStoreMarket, parseStoreLocale } from "@/lib/seo/locales";
-import { RegionService } from "@/lib/services/region.service";
+import { isStoreMarket } from "@/lib/seo/locales";
 import { getCanonicalRedirect } from "@/lib/seo/urls";
 import { auth } from "@/lib/auth/auth";
 import { NextResponse, type NextMiddleware, type NextFetchEvent, type NextRequest } from "next/server";
 
 export default async function proxy(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl;
-  const segment = pathname.split("/")[1];
-  const parsedLocale = parseStoreLocale(segment);
   const canonical = getCanonicalRedirect(req.url);
   if (canonical) return NextResponse.redirect(canonical, 308);
 
@@ -18,57 +15,44 @@ export default async function proxy(req: NextRequest, event: NextFetchEvent) {
     return adminMiddleware(req, event);
   }
 
-  // 2. Skip API routes, Next.js internal files, and static files
+  // 2. Skip API routes, Next.js internal files, and legacy cPanel path (passthrough to 404 without redirects)
   if (
     pathname.startsWith("/api") ||
     pathname.startsWith("/_next") ||
-    (pathname.includes(".") && !parsedLocale)
+    pathname === "/cgi-sys" ||
+    pathname.startsWith("/cgi-sys/")
   ) {
     return NextResponse.next();
   }
 
-  // Only unscoped requests use geolocation; explicit market URLs remain accessible.
-  // Public routes NEVER touch NextAuth logic or admin redirects.
-  const hasLocale = /^[a-z]{2}$/i.test(segment);
-  // Preserve country URLs; only the old language-only Arabic URL migrates.
-  if (segment === "ar") {
-    const target = new URL(req.url);
-    target.pathname = "/en" + pathname.slice(3);
-    const response = NextResponse.redirect(target, 307);
-    response.cookies.set("bht_language", "ar", { path: "/", maxAge: 31536000, sameSite: "lax" });
-    return response;
-  }
-  if (parsedLocale && parsedLocale.locale !== segment) {
-    const target = new URL(req.url);
-    target.pathname = "/" + parsedLocale.locale + pathname.slice(segment.length + 1);
-    return NextResponse.redirect(target, 308);
-  }
+  // 3. Permanently 308 redirect legacy locale/market prefixes, /brand/{slug}, and /c={cat}/{slug}
+  const segment = pathname.split("/")[1] || "";
+  const normalizedSegment = segment.toLowerCase();
+  const isLegacyLocale =
+    normalizedSegment === "en" ||
+    normalizedSegment === "ar" ||
+    isStoreMarket(normalizedSegment);
 
-  if (!hasLocale) {
-    let targetLocale = "en";
-    // Vercel supplies this country from the visitor IP. Do not trust it on other hosts.
-    const country = process.env.VERCEL === "1"
-      ? req.headers.get("x-vercel-ip-country")?.toLowerCase() : undefined;
-    if (country && isStoreMarket(country)) {
-      const region = await RegionService.getRegionByCode(country).catch(() => null);
-      if (region?.isActive) targetLocale = country;
+  let targetPath = isLegacyLocale ? pathname.slice(segment.length + 1) || "/" : pathname;
+  targetPath = targetPath.replace(/^\/brand\/([^/]+)\/?$/i, "/brands/$1");
+  targetPath = targetPath.replace(
+    /^\/(?:c=)+([^/]+)(\/.*)?$/i,
+    (_, cat: string, rest?: string) => `/${cat.toLowerCase()}${rest || ""}`
+  );
+
+  if (isLegacyLocale || targetPath !== pathname) {
+    const redirectUrl = new URL(req.url);
+    redirectUrl.pathname = targetPath;
+    const response = NextResponse.redirect(redirectUrl, 308);
+    if (normalizedSegment === "ar") {
+      response.cookies.set("bht_language", "ar", { path: "/", maxAge: 31536000, sameSite: "lax" });
     }
-    const redirectUrl = new URL(`/${targetLocale}${pathname === "/" ? "" : pathname}`, req.url);
-    redirectUrl.search = req.nextUrl.search;
-    const response = NextResponse.redirect(redirectUrl, 307);
-    response.headers.set("Cache-Control", "private, no-store");
-    response.headers.set("Vary", "X-Vercel-IP-Country");
     return response;
   }
 
-  const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-bht-locale", pathname.split("/")[1]);
-  // Overwrite any client-supplied value. Pages must compare against the real URL,
-  // not a reconstructed URL whose dynamic parameters may have been normalized.
-  requestHeaders.set("x-bht-pathname", pathname);
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|avif|svg|ico|txt|xml|pdf|woff2)$).*)"],
 };
